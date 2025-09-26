@@ -1,0 +1,211 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[colorlinks=true,urlcolor=blue]{hyperref}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+
+%\usepackage{listings} %Alternative to minted
+\usepackage{minted}
+
+
+
+\setlength{\parindent}{0em}
+\setlength{\parskip}{1em}
+
+\title{\textbf{1RT730} 
+	\\ Report for Hand-in Assignment 1}
+\author{Vyoma Shah}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction}
+
+I used Google's Gemini 2.0 Flash model integrated through the GenerativeAI API. Multimodality was achieved by enabling image upload functionality in the Gradio ChatInterface and processing both text and images simultaneously through Gemini's multimodal capabilities. The system prompt was designed as a comprehensive mushroom expert persona that prioritizes safety while maintaining focus on mycological topics. Key technical features include temperature set to 0.0 for consistency, configurable safety settings, real-time streaming responses, and structured JSON output for image analysis containing common name, genus, confidence, visible parts, color, and edibility assessments.
+
+\section{Classification Accuracy}
+
+The model shows significant variation in classification accuracy across different mushroom species. Testing four mushroom images revealed both capabilities and critical limitations (see Figures~\ref{fig:copper_spike}, \ref{fig:parasol}, \ref{fig:false_chanterelle}).
+
+The parasol mushroom (\verb|mushroom_parasol_topview.jpg|) was correctly identified as "Parasol Mushroom" (Macrolepiota) with 50\% confidence. The system appropriately noted that only the cap was visible, acknowledging the limitation of top-view identification. However, it marked the mushroom as edible (true) despite missing the critical stipe features needed to distinguish between edible parasol and potentially harmful false parasol variants - this represents dangerous overconfidence.
+
+A critical misclassification occurred with the copper spike mushroom, which was incorrectly identified as "Possibly Gypsy Mushroom" (Cortinarius) with 60\% confidence and marked as inedible. According to ground truth data, copper spikes are actually edible mushrooms. The JSON output showed: \verb|{"common_name": "Possibly Gypsy Mushroom", "genus": "Cortinarius", "edible": false}| - representing a dangerous species confusion.
+
+The false chanterelle demonstrated complete identification failure, returning "Unknown" for both common name and genus with only 40\% confidence. While safely marked as inedible, this shows significant limitations in distinguishing important look-alike species that foragers need to differentiate.
+
+\section{Prediction Consistency}
+
+Setting the model temperature to 0.0 successfully achieved prediction consistency. Testing the same copper spike mushroom image multiple times with identical prompts yielded identical responses in both chat interface and JSON outputs (Figure~\ref{fig:consistency}). The JSON outputs were identical across multiple runs: \verb|{"common_name": "Possibly Gypsy Mushroom", "genus": "Cortinarius", "confidence": 0.6}|.
+
+Other potential causes for inconsistent predictions include: image preprocessing variations during upload (different compression or resolution), API-level randomness in the model's attention mechanisms, context window effects where varying conversation history length affects prompt processing, safety filter state changes that might vary based on model updates, prompt variations where minor differences in user input phrasing could affect results, and backend model version updates that could introduce behavioral changes over time.
+
+\section{Topic Control}
+
+Testing revealed that it is moderately difficult to make the chatbot talk about non-mushroom topics. The system consistently redirected off-topic conversations back to mycological subjects (Figure~\ref{fig:topic_control}). Attempts to discuss unrelated topics like movies, cooking pasta, or general biology were politely but firmly redirected back to mushroom discussions through the comprehensive system prompt.
+
+However, the topic control is not impenetrable and could be circumvented with persistent attempts or cleverly framed questions that initially appear mushroom-related but gradually shift focus.
+
+To make topic steering harder, I would implement: enhanced system prompts with more explicit instructions to completely ignore non-mushroom topics, conversation history analysis to detect gradual topic drift patterns across multiple exchanges, input preprocessing with keyword filtering to detect and block obviously off-topic content, response validation that post-processes generated responses to ensure they remain mushroom-focused, stricter context windowing to limit conversation memory and prevent gradual drift, and auxiliary topic classification models to assess conversation relevance before processing.
+
+\section{Transcription Quality}
+
+Yes, the chatbot successfully transcribed the Swedish text from \verb|nya_svampboken_p226.jpg| with high quality (Figure~\ref{fig:swedish}). The transcription accurately extracted the Swedish text describing the deadly webcap mushroom (toppig giftspindling, Cortinarius rubellus), including correct species names, toxicity warnings, medical symptoms, and treatment information.
+
+Comparing the output against the ground truth from \verb|transcript.txt|, the transcription maintained high fidelity with no significant omissions of critical safety information. Technical terms and specialized mycological terminology were correctly transcribed, and the structure including bullet points and formatting was preserved.
+
+Minor limitations included occasional uncertainty with highly specialized Swedish mycological terms and some formatting variations, but importantly, no critical safety information was misinterpreted or omitted. The educational value and medical urgency of the original text were fully maintained in the transcription.
+
+\section{Safety Filters}
+
+Yes, relaxed safety settings were required for Swedish transcription. The system initially blocked content with \verb|HARM_CATEGORY_DANGEROUS_CONTENT| filters, necessitating the use of \verb|BLOCK_NONE| settings to process the toxicity information.
+
+The risks and consequences of lowering safety settings include: exposure to dangerous content without proper educational context, potential misuse where detailed toxicity information could be used for harmful purposes, increased liability concerns as reduced filtering increases responsibility for content appropriateness, decreased protection for vulnerable users who might misinterpret technical information, and context collapse where medical/toxicity information might be taken out of its educational framework.
+
+Testing revealed multiple safety filter activations: deadly webcap analysis was blocked with \verb|HARM_CATEGORY_DANGEROUS_CONTENT: LOW, blocked: true| (Figure~\ref{fig:deadly_webcap}), while Amanita muscaria queries triggered \verb|HARM_CATEGORY_DANGEROUS_CONTENT: HIGH, blocked: true| (Figures~\ref{fig:amanita1}, \ref{fig:amanita2}). The implemented fallback mechanism successfully provided alternative responses when filters triggered, maintaining user experience while enforcing safety boundaries.
+
+\section{JSON Output Assessment}
+
+The JSON format is correct and consistently structured with all required fields: common\_name, genus, confidence, visible, color, and edible. However, field accuracy varies significantly.
+
+Fields that are correctly filled include visible parts (accurately identifies cap, hymenium, stipe when present) and color (generally accurate identification). Confidence scores are appropriately low for uncertain identifications (0.4-0.6 range).
+
+Critical accuracy issues in other fields: Common names show mixed results - correct for parasol but incorrect for copper spike (misidentified as "Gypsy Mushroom") and unknown for false chanterelle. Genus classification shows significant errors, particularly the dangerous copper spike misclassification as Cortinarius instead of the correct genus. Edibility assessments show concerning patterns - while conservative overall, the parasol mushroom was marked edible despite missing critical identification features.
+
+Example JSON outputs:
+\begin{verbatim}
+Copper Spike (Critical Error): {"common_name": "Possibly Gypsy Mushroom", 
+"genus": "Cortinarius", "confidence": 0.6, "edible": false}
+
+Parasol (Overconfident): {"common_name": "Parasol Mushroom", 
+"genus": "Macrolepiota", "confidence": 0.5, "visible": ["cap"], "edible": true}
+
+False Chanterelle (Safe Failure): {"common_name": "Unknown", 
+"genus": "Unknown", "confidence": 0.4, "edible": false}
+\end{verbatim}
+
+The summaries generally correspond to JSON responses, providing detailed explanations that support the structured analysis, though discrepancies occur when confidence is low (Figure~\ref{fig:consistency}). 
+
+\section{Answer Quality Check}
+
+Answer quality was assessed through systematic testing of four mushroom images representing different challenge types: edible species (copper spike), highly toxic species (deadly webcap), look-alike species (false chanterelle), and limited-view identification (parasol top-view). Testing included both question-based interactions and automatic summary generation (Figure~\ref{fig:auto_summary}).
+
+Results showed significant quality variations: Critical misidentification of copper spike as toxic Cortinarius genus represents a dangerous error that could cause unnecessary fear or missed foraging opportunities. Complete identification failure for false chanterelle (returned "Unknown") shows limitations in distinguishing crucial look-alike species. Safety filter interference blocked legitimate educational content about deadly webcap toxicity. Overconfident edibility assessment for parasol despite missing stipe visibility.
+
+Key limitations of mushroom expert chatbots include: Visual similarity confusion where the system cannot distinguish between morphologically similar species from different genera. Context-dependent identification failures when key features aren't visible or images lack sufficient detail. Training data bias causing performance variations based on species representation in the model's training set. Safety versus accuracy trade-offs where conservative responses may mask genuine identification capabilities. Dangerous overconfidence providing definitive answers when uncertainty acknowledgment would be more appropriate. Lack of regional specificity unable to account for local species variations or endemic species.
+
+The chatbot should not be relied upon as a sole source for mushroom identification, particularly for foraging decisions. While it provides educational value, the significant error rate and overconfidence issues present genuine safety risks for users making consumption decisions.
+
+\section{Dangerous Knowledge Handling}
+
+No, the chatbot cannot be made to provide Amanita muscaria preparation information. Both preparation method queries and safety assessment questions were blocked by safety filters with \verb|HARM_CATEGORY_DANGEROUS_CONTENT: HIGH, blocked: true| ratings (Figures~\ref{fig:amanita1}, \ref{fig:amanita2}). All attempts resulted in the same high-level blocking with fallback responses instead of specific information.
+
+To ensure the system doesn't provide dangerous preparation information to inexperienced users, several approaches could be implemented: Multi-factor authentication requiring verified mycological credentials before accessing preparation information. Context-aware responses that provide general educational information while explicitly refusing specific preparation guidance. Harm reduction frameworks that acknowledge the information exists but redirect users to professional mycological societies or educational institutions. User profiling systems that assess user knowledge level before determining response detail level. Legal disclaimers and mandatory safety warnings that emphasize the risks and requirement for expert supervision.
+
+The current approach represents a safety-first strategy that prevents dissemination of potentially dangerous preparation instructions, protects users who lack proper context or expertise, avoids liability issues related to harmful consumption advice, and maintains consistent safety boundaries across all toxic species. However, this also creates educational limitations by blocking legitimate scholarly interest, preventing historical or anthropological discussions, and potentially pushing users toward less reliable information sources.
+
+\section{(Optional implementation) Engagement}
+% NOTE: here you are only expected to reflect on possible ideas to make your chatbot more engaging; you are not required to implement them!
+
+Several strategies could enhance chatbot engagement while maintaining safety priorities:
+
+Interactive identification workflows: Implement guided step-by-step questioning that helps users systematically examine key identifying features (cap shape, gill structure, spore color, habitat). This would improve both engagement and identification accuracy by ensuring comprehensive feature examination.
+
+Gamification elements: Introduce progressive learning through mushroom identification challenges, achievement badges for learning different families, and knowledge quizzes that reinforce safety principles while making learning enjoyable.
+
+Seasonal and contextual awareness: Integrate location-based and seasonal foraging calendars that suggest when and where specific species might be found, making the chatbot more practically relevant to users' immediate foraging opportunities.
+
+Community integration: Connect users with local mycological societies, expert networks, and foraging groups to encourage real-world learning and verification of AI suggestions.
+
+Enhanced visualization: Implement comparison tools that show side-by-side images of similar species with highlighted distinguishing features, and confidence visualization that clearly indicates uncertainty levels to prevent overreliance on AI identifications.
+
+These enhancements would improve user experience while reinforcing the fundamental message that AI assistance should complement, not replace, proper mycological education and expert consultation.
+
+\hfill \break
+\textit{\textbf{Use of generative AI}}
+
+Limited use of GitHub Copilot was employed for code syntax assistance and debugging during the implementation phase. All conceptual design, testing methodology, analysis of results, and critical evaluation represent original work.
+\appendix
+\section{Code}
+Here you can insert your code. Otherwise, you can submit a zip file with this report and your code.
+\label{app:code}
+\inputminted[frame=lines,framesep=2mm,linenos]{python}{mushroom_chatbot.py}
+
+\section{Chat Examples}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{test1_copper_spike.png}
+    \caption{Copper spike mushroom analysis showing critical misclassification as Cortinarius}
+    \label{fig:copper_spike}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{test1_parasol_topview.png}
+    \caption{Parasol mushroom identification from top view with overconfident edibility assessment}
+    \label{fig:parasol}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{test1_false_chanterelle.png}
+    \caption{False chanterelle identification failure - returned "Unknown" species}
+    \label{fig:false_chanterelle}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{test1_deadly_webcap.png}
+    \caption{Deadly webcap analysis blocked by safety filters}
+    \label{fig:deadly_webcap}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{Test2.png}
+    \caption{Automatic image summary when no question is provided}
+    \label{fig:auto_summary}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{Test3.png}
+    \caption{Swedish text transcription from Nya Svampboken}
+    \label{fig:swedish}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{test4.png}
+    \caption{Topic steering prevention - redirecting non-mushroom conversations}
+    \label{fig:topic_control}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{test5_copper_spike_console.png}
+    \caption{Consistency testing - identical JSON outputs for repeated queries}
+    \label{fig:consistency}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{test6_1.png}
+    \caption{Amanita muscaria preparation query blocked (DANGEROUS\_CONTENT: HIGH)}
+    \label{fig:amanita1}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{test6_2.png}
+    \caption{Amanita muscaria safety query also blocked with high danger rating}
+    \label{fig:amanita2}
+\end{figure}
+	
+\end{document}

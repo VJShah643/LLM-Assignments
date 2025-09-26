@@ -1,0 +1,87 @@
+# Environment variables (contains API keys and secrets)
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+.venv
+venv/
+ENV/
+env/
+.env/
+.mushroom_chatbot/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# LaTeX auxiliary files
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.nav
+*.snm
+*.vrb
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Gradio temporary files
+gradio_cached_examples/
+*.db
+
+# Test files (if you add any)
+test_*.py
+*_test.py
+
+# Test documentation and notes
+Tests for report assignment 1.txt
+
+# Data files that shouldn't be committed (if any large datasets)
+*.csv
+*.json
+large_datasets/
+
+# Backup files
+*.bak
+*.backup
