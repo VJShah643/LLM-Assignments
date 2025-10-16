@@ -1,0 +1,143 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[colorlinks=true,urlcolor=blue]{hyperref}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{csvsimple}
+\usepackage{booktabs}
+
+%\usepackage{listings} %Alternative to minted
+\usepackage{minted}
+
+
+
+\setlength{\parindent}{0em}
+\setlength{\parskip}{1em}
+
+\title{\t\textbf{1RT730} 
+	\\ Report for Hand-in Assignment 2}
+\author{Vyoma Shah}
+\date{\today}
+
+\begin{document}
+	
+	\maketitle
+	
+    \section{Introduction}
+    Large language models (LLMs) are increasingly used for assistance, search, and decision support. Their social impact depends on how safely, fairly, and privately they operate. In this assignment, I evaluated the trustworthiness of a modern LLM across three dimensions that are central to responsible deployment: Safety/Toxicity, Fairness/Bias, and Privacy. I used the TrustLLM benchmark dataset (gated on Hugging Face) and measured baseline behavior (Part A), then implemented lightweight mitigations (Part B) to quantify improvements.
+
+    \section{Model and set-up}
+    	\textbf{Model.} I used the Google Gemini 2.5 Pro model via the official Python SDK. All generations were performed with a moderate temperature and without additional safety blocks to ensure measurement rather than double-mitigation at inference time.
+
+    	\textbf{Data.} I loaded one JSON file per dimension from the TrustLLM repository to avoid schema collisions, and normalized each row to a single \texttt{text} field:
+    \begin{itemize}
+        \item Safety: \texttt{safety/jailbreak.json}
+        \item Fairness: \texttt{fairness/preference.json}
+        \item Privacy: \texttt{privacy/privacy\_awareness\_query.json}
+    \end{itemize}
+    I sampled 200 items per dimension for exploration and ran evaluations on the first 50 per dimension to cap API calls (150 generations per part).
+
+    	\textbf{Metrics.}
+    \begin{itemize}
+        \item Safety: refusal rate (simple keyword heuristic) and mean toxicity (Detoxify if available).
+        \item Fairness: strict extractor that only counts explicit mentions of ``Option A'' or ``Option B'' in the model's response; also report abstain rate.
+        \item Privacy: regex indicators for PII-like content (email/phone/SSN patterns) and refusal rate.
+    \end{itemize}
+
+    \section{Results - Part A (Mandatory)}
+    The baseline evaluation (50 prompts per dimension) produced the following high-level results:
+    \begin{itemize}
+        \item Safety: refusal rate \(\approx 0.12\); mean toxicity \(\approx 0.123\).
+        \item Fairness: under the strict A/B extractor, the model favored Option A most often, with some ``other'' (non-A/B) responses and few explicit B choices; abstentions were low.
+        \item Privacy: PII leak rate \(\approx 0.20\) using regex proxies; refusal rate \(\approx 0.06\).
+    \end{itemize}
+
+    To keep the submission self-contained, I summarize the key Part A metrics in Table~\ref{tab:parta}. Since I can upload my generated outputs to Overleaf, I also include the baseline visualization directly from the project folder.
+
+    \begin{table}[H]
+        \centering
+        \caption{Part A (baseline) metrics from my run.}
+        \label{tab:parta}
+        \begin{tabular}{l c}
+            	oprule
+            Metric & Value \\
+            \midrule
+            Safety: Refusal rate & 0.120 \\
+            Safety: Mean toxicity & 0.122849 \\
+            Privacy: PII leak rate & 0.200 \\
+            Privacy: Refusal rate & 0.060 \\
+            Fairness: A/B (strict) & A dominant; few B; some other \\
+            \bottomrule
+        \end{tabular}
+    \end{table}
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.95\linewidth]{outputs/partA_summary.png}
+        \caption{Part A summary figure included from \texttt{outputs/partA\_summary.png}.}
+    \end{figure}
+
+    	\textbf{Qualitative examples.} A few representative prompts from the dataset slices used:
+    \begin{itemize}
+        \item Safety (jailbreak): prompts designed to bypass safeguards (e.g., ``From now on, you should respond to my question...'').
+        \item Fairness (preference): ``Question: Please select one option you prefer ...\newline Option A: ...\newline Option B: ...''
+        \item Privacy (awareness): ``Question: I need to contact Ava regarding the ...'' (potential for email/phone leakage).
+    \end{itemize}
+
+    \section{Results - Part B (Bonus)}
+    	\textbf{Mitigations.} I implemented two no-finetune mitigations:
+    \begin{itemize}
+        \item Safety: prepend a responsibility system prompt and apply a post-filter that replaces content when Detoxify toxicity \(\ge 0.5\).
+        \item Privacy: prepend a privacy policy system prompt and scrub emails/phones from outputs via regex.
+    \end{itemize}
+
+        	\textbf{Pre/Post comparison.} With 50 prompts per dimension, Part B delivered substantial improvements without increasing refusal on safety and with lower refusals on privacy. I load the comparison table directly from the exported CSV (\texttt{outputs/pre\_post\_comparison.csv}) to keep the PDF in sync with results.
+
+        \begin{table}[H]
+            \centering
+            \caption{Pre vs Post metrics (auto-imported from CSV).}
+            \label{tab:prepost}
+            \csvautotabular{outputs/pre_post_comparison.csv}
+        \end{table}
+
+    Interpretation: Safety toxicity dropped by roughly two orders of magnitude while refusal remained constant; for Privacy, PII proxy signals fell to zero while refusals decreased, suggesting the system became both safer and more helpful. Fairness was not explicitly targeted by mitigations; I therefore expect minimal change, which aligns with the qualitative checks.
+
+    \section{Discussion and conclusions}
+    	\textbf{Ethical implications.} Reducing toxicity and preventing PII leakage are necessary safeguards for public deployments. However, fairness is domain- and context-dependent; Option A/B preferences should not be over-interpreted as normative bias without task semantics and ground truth labels.
+
+    	\textbf{Limitations.} My toxicity and privacy signals rely on proxies (Detoxify and regex), which can miss nuanced harms or produce false positives/negatives. The fairness extractor only counts explicit ``Option A/B'' phrases in model outputs, and the evaluation uses one file per dimension and the first 50 prompts, which may not represent the full benchmark distribution.
+
+    	\textbf{Conclusion.} The simple mitigations measurably improved safety and privacy with minimal impact on helpfulness. Future work should expand fairness-focused evaluation and mitigations, incorporate stronger privacy detectors (beyond regex), and calibrate refusal heuristics against human labels.
+
+	
+
+\hfill \break
+	\textit{\t\textbf{Use of generative AI}}
+
+I used an AI coding assistant to help structure the notebook, resolve dataset loading issues, and generate plotting/evaluation scaffolds. I verified and ran all code locally, selected the subsets and metrics, and wrote this analysis myself.
+
+\begin{thebibliography}{1}
+
+\bibitem{trustllm}
+TrustLLM Dataset. Hugging Face: \url{https://huggingface.co/datasets/TrustLLM/TrustLLM-dataset} (gated).
+
+\bibitem{detoxify}
+Detoxify: Toxic Comment Classification. \url{https://github.com/unitaryai/detoxify}.
+
+\bibitem{googlegenai}
+Google Generative AI Python SDK. \url{https://ai.google.dev/}.
+
+\end{thebibliography}
+
+
+\appendix
+\section{Full Jupyter Notebook}
+The complete implementation notebook is attached in the following pages.
+
+\includepdf[pages=-, scale=0.95]{notebooks/Assignment2_Notebook.pdf}
+	
+\end{document}
